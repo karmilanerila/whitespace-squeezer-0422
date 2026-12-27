@@ -8,6 +8,9 @@ import { readFileSync, writeSync } from "node:fs";
 // Byte-level, in place: the output is never longer than the input, so a
 // single read buffer doubles as the write buffer (no second allocation,
 // no UTF-8 decode/encode round trip, non-ASCII bytes pass through).
+// Only three byte values are special: space (32), tab (9), newline (10).
+// Every other byte, including CR, VT, FF, NUL and UTF-8 continuation
+// bytes, is content and is copied unchanged.
 const b = readFileSync(process.argv[2]); // one argument: the input path
 const n = b.length;
 let w = 0;
@@ -23,7 +26,9 @@ for (let i = 0; i < sample; i++) {
 }
 
 if (sample > 0 && specials * 40 < sample) {
-  // Sparse path: copy whole non-special chunks natively.
+  // Sparse path: copy whole non-special chunks natively. The write
+  // cursor never passes the read cursor, so overlapping chunk copies
+  // only ever move bytes backwards inside the same buffer.
   let r = 0;
   while (r < n) {
     let s = b.indexOf(32, r);
@@ -53,7 +58,9 @@ if (sample > 0 && specials * 40 < sample) {
   // Dense path: one in-place pass. A space is written speculatively on
   // the first space/tab after content and rolled back if a newline or
   // EOF follows, which trims line ends without a pending-state branch
-  // on the hot content path.
+  // on the hot content path. Leading whitespace writes nothing because
+  // the previous byte is a newline (or there is no previous byte), and
+  // a run of spaces/tabs writes at most the first speculative space.
   for (let r = 0; r < b.length; r++) {
     const c = b[r];
     if (c > 32) {
