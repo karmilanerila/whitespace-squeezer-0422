@@ -10,7 +10,7 @@ Run `node main.ts <input-file>`. It writes the whitespace-normalized text to
 standard output: every run of spaces/tabs collapses to a single space, each
 line is trimmed, and the newline structure is preserved exactly.
 
-Implementation: a single in-place byte pass over the read buffer (output is
+Implementation: one in-place byte pass over the read buffer (the output is
 never longer than input, so no second allocation and no UTF-8 decode/encode
 round trip). A speculative space is written on the first space/tab after
 content and rolled back at a newline or EOF, trimming line ends without a

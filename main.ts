@@ -1,7 +1,7 @@
 import { readFileSync, writeSync } from "node:fs";
 
 // Whitespace Squeezer: collapse every run of spaces/tabs to one space,
-// trim each line, preserve the newline structure exactly.
+// trim each line, and preserve the newline structure exactly.
 // Byte-level, in place: the output is never longer than the input, so a
 // single read buffer doubles as the write buffer (no second allocation,
 // no UTF-8 decode/encode round trip, non-ASCII bytes pass through).
@@ -12,7 +12,7 @@ let w = 0;
 // Pick the scan strategy from a small sample: when special bytes are
 // sparse, native indexOf + memmove chunk copies beat a per-byte loop;
 // when they are dense (the common case) the tight byte loop wins.
-const sample = n < 8192 ? n : 8192;
+const sample = n < 8192 ? n : 8192; // 8 KiB is enough to classify density
 let specials = 0;
 for (let i = 0; i < sample; i++) {
   const c = b[i];
@@ -67,4 +67,4 @@ if (sample > 0 && specials * 40 < sample) {
   if (w > 0 && b[w - 1] === 32) w--;
 }
 
-writeSync(1, b.subarray(0, w));
+writeSync(1, b.subarray(0, w)); // exactly the normalized bytes, nothing else
