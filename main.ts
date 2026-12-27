@@ -1,0 +1,70 @@
+import { readFileSync, writeSync } from "node:fs";
+
+// Whitespace Squeezer: collapse every run of spaces/tabs to one space,
+// trim each line, preserve the newline structure exactly.
+// Byte-level, in place: the output is never longer than the input, so a
+// single read buffer doubles as the write buffer (no second allocation,
+// no UTF-8 decode/encode round trip, non-ASCII bytes pass through).
+const b = readFileSync(process.argv[2]);
+const n = b.length;
+let w = 0;
+
+// Pick the scan strategy from a small sample: when special bytes are
+// sparse, native indexOf + memmove chunk copies beat a per-byte loop;
+// when they are dense (the common case) the tight byte loop wins.
+const sample = n < 8192 ? n : 8192;
+let specials = 0;
+for (let i = 0; i < sample; i++) {
+  const c = b[i];
+  if (c === 32 || c === 9 || c === 10) specials++;
+}
+
+if (sample > 0 && specials * 40 < sample) {
+  // Sparse path: copy whole non-special chunks natively.
+  let r = 0;
+  while (r < n) {
+    let s = b.indexOf(32, r);
+    const t = b.indexOf(9, r);
+    const nl = b.indexOf(10, r);
+    if (s < 0) s = n;
+    if (t >= 0 && t < s) s = t;
+    if (nl >= 0 && nl < s) s = nl;
+    if (s > r) {
+      b.set(b.subarray(r, s), w);
+      w += s - r;
+      r = s;
+      if (r >= n) break;
+    }
+    if (b[r] === 10) {
+      if (w > 0 && b[w - 1] === 32) w--;
+      b[w++] = 10;
+      r++;
+    } else {
+      let e = r + 1;
+      while (e < n && (b[e] === 32 || b[e] === 9)) e++;
+      if (w > 0 && b[w - 1] !== 10 && e < n && b[e] !== 10) b[w++] = 32;
+      r = e;
+    }
+  }
+} else {
+  // Dense path: one in-place pass. A space is written speculatively on
+  // the first space/tab after content and rolled back if a newline or
+  // EOF follows, which trims line ends without a pending-state branch
+  // on the hot content path.
+  for (let r = 0; r < b.length; r++) {
+    const c = b[r];
+    if (c > 32) {
+      b[w++] = c;
+    } else if (c === 10) {
+      if (w > 0 && b[w - 1] === 32) w--;
+      b[w++] = 10;
+    } else if (c === 32 || c === 9) {
+      if (w > 0 && b[w - 1] !== 32 && b[w - 1] !== 10) b[w++] = 32;
+    } else {
+      b[w++] = c;
+    }
+  }
+  if (w > 0 && b[w - 1] === 32) w--;
+}
+
+writeSync(1, b.subarray(0, w));
