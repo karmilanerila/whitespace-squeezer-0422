@@ -77,4 +77,7 @@ if (sample > 0 && specials * 40 < sample) {
   if (w > 0 && b[w - 1] === 32) w--;
 }
 
+// The write cursor ends one past the last normalized byte; a trailing
+// speculative space has already been rolled back above, and no trailing
+// newline is added when the input lacked one.
 writeSync(1, b.subarray(0, w)); // exactly the normalized bytes, nothing else
